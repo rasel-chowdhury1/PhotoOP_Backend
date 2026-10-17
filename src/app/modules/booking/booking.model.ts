@@ -116,10 +116,13 @@ const BookingSchema = new Schema(
       index: true,
     },
 
+    // required for a normal createBooking-path booking; left unset for a booking
+    // created from the Quick Shoot marketplace flow, which has no Package — the
+    // snapper's offer plays that role instead (see quickShootOfferId)
     packageId: {
       type: Schema.Types.ObjectId,
       ref: "Package",
-      required: true,
+      default: null,
     },
 
     // Customer Information
@@ -340,6 +343,28 @@ const BookingSchema = new Schema(
     isDeleted: {
       type: Boolean,
       default: false,
+    },
+
+    // =========================
+    // Quick Shoot marketplace traceability (see quickShootRequest module) — unset for
+    // every booking created through the normal createBooking path
+    // =========================
+    source: {
+      type: String,
+      enum: ["quick_shoot"],
+      default: null,
+    },
+
+    quickShootRequestId: {
+      type: Schema.Types.ObjectId,
+      ref: "QuickShootRequest",
+      default: null,
+    },
+
+    quickShootOfferId: {
+      type: Schema.Types.ObjectId,
+      ref: "QuickShootOffer",
+      default: null,
     },
   },
   {

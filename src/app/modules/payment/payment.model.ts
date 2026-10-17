@@ -25,6 +25,14 @@ const PaymentSchema = new Schema(
       default: null,
     },
 
+    // only set for paymentType QUICK_SHOOT — the marketplace request this payment is
+    // for (see quickShootRequest module); no bookingId exists yet at checkout time
+    quickShootRequestId: {
+      type: Schema.Types.ObjectId,
+      ref: "QuickShootRequest",
+      default: null,
+    },
+
     paymentType: {
       type: String,
       enum: Object.values(PaymentType),
@@ -109,6 +117,7 @@ const PaymentSchema = new Schema(
 PaymentSchema.index({ paymentNumber: 1 });
 PaymentSchema.index({ userId: 1 });
 PaymentSchema.index({ bookingId: 1 });
+PaymentSchema.index({ quickShootRequestId: 1 });
 PaymentSchema.index({ paymentIntentId: 1 });
 
 export default model("Payment", PaymentSchema);

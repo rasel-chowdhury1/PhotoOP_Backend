@@ -10,6 +10,7 @@ import { startAutoAcceptDeliveriesCron, startCleanupOrphanedAssetsCron } from '.
 import { startDowngradeExpiredPlansCron } from './app/modules/snapperProfile/snapperProfile.cron';
 import { startPurgeExpiredDeliveryAssetsCron } from './app/modules/gallery/gallery.cron';
 import { startReleasePendingEarningsCron } from './app/modules/wallet/wallet.cron';
+import { startExpireQuickShootRequestsCron } from './app/modules/quickShootRequest/quickShootRequest.cron';
 
 // Create a new HTTP server
 const socketServer = createServer();
@@ -64,6 +65,9 @@ async function main() {
 
     // hourly sweep: release snapper earnings past their settlement hold into available balance
     startReleasePendingEarningsCron();
+
+    // hourly sweep: expire OPEN Quick Shoot requests whose requested date has passed
+    startExpireQuickShootRequestsCron();
 
 
 

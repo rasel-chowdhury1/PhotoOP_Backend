@@ -114,7 +114,8 @@ export interface IBooking {
   bookingId: string;
   userId: Types.ObjectId | string;
   snapperId: Types.ObjectId | string;
-  packageId: Types.ObjectId | string;
+  // unset for a booking created from the Quick Shoot marketplace flow (see source below)
+  packageId?: Types.ObjectId | string | null;
   fullName: string;
   email: string;
   phoneNumber: string;
@@ -174,6 +175,13 @@ export interface IBooking {
   snapperReviewed?: boolean;
 
   isDeleted?: boolean;
+
+  // traceability for a booking created from the Quick Shoot marketplace flow (see
+  // quickShootRequest module) rather than the normal createBooking path. Both left
+  // unset (default null) for every normal booking.
+  source?: "quick_shoot";
+  quickShootRequestId?: Types.ObjectId | string | null;
+  quickShootOfferId?: Types.ObjectId | string | null;
 }
 
 

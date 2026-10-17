@@ -21,6 +21,7 @@ import { withdrawRequestRoutes } from "../modules/withdrawRequest/withdrawReques
 import { walletRoutes } from "../modules/wallet/wallet.route";
 import { payoutMethodRoutes } from "../modules/payoutMethod/payoutMethod.route";
 import { ServiceChargeRoutes } from "../modules/serviceCharge/serviceCharge.route";
+import { quickShootRequestRoutes } from "../modules/quickShootRequest/quickShootRequest.route";
 
 const router = Router();
 
@@ -108,6 +109,10 @@ const moduleRoutes = [
    {
    path: "/service-charge",
    route: ServiceChargeRoutes
+   },
+   {
+   path: "/quick-shoot-requests",
+   route: quickShootRequestRoutes
    },
 ];
 

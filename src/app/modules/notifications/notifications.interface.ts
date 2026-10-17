@@ -64,4 +64,12 @@ export enum NotificationType {
   ACCOUNT_BLOCKED = "account_blocked",
   ACCOUNT_UNBLOCKED = "account_unblocked",
   ACCOUNT_DELETED = "account_deleted",
+
+  // Quick Shoot marketplace (distinct from the legacy QUICK_SHOOT_REQUEST/ACCEPTED/
+  // REJECTED above, which belong to the unrelated booking-reschedule feature)
+  QUICK_SHOOT_REQUEST_AVAILABLE = "quick_shoot_request_available",
+  QUICK_SHOOT_OFFER_RECEIVED = "quick_shoot_offer_received",
+  QUICK_SHOOT_OFFER_SELECTED = "quick_shoot_offer_selected",
+  QUICK_SHOOT_OFFER_NOT_SELECTED = "quick_shoot_offer_not_selected",
+  QUICK_SHOOT_REQUEST_CANCELLED = "quick_shoot_request_cancelled",
 }

@@ -73,6 +73,12 @@ const NOTIFICATION_CATEGORY_BY_TYPE: Partial<Record<NotificationType, Notificati
   [NotificationType.SNAPPER_VERIFICATION_REQUEST]: "bookingUpdates",
   [NotificationType.SNAPPER_VERIFICATION_APPROVED]: "bookingUpdates",
   [NotificationType.SNAPPER_VERIFICATION_REJECTED]: "bookingUpdates",
+
+  [NotificationType.QUICK_SHOOT_REQUEST_AVAILABLE]: "bookingUpdates",
+  [NotificationType.QUICK_SHOOT_OFFER_RECEIVED]: "bookingUpdates",
+  [NotificationType.QUICK_SHOOT_OFFER_SELECTED]: "bookingUpdates",
+  [NotificationType.QUICK_SHOOT_OFFER_NOT_SELECTED]: "bookingUpdates",
+  [NotificationType.QUICK_SHOOT_REQUEST_CANCELLED]: "bookingUpdates",
 };
 
 // single source of truth for "should this receiver get a real-time push for this

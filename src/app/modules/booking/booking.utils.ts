@@ -3,6 +3,22 @@
 // ==========================
 
 import { BookingStatus, CustomerTab, SnapperTab } from "./booking.interface";
+import serviceChargeModel from "../serviceCharge/serviceCharge.model";
+import { DEFAULT_SERVICE_FEE_PERCENTAGE } from "./booking.constants";
+
+// shared, dependency-free (no booking.service.ts / payment.service.ts imports) so both
+// can reuse the exact same fee formula createBooking already uses, without creating a
+// circular import between the two service files
+export const calculateServiceFee = async (
+  baseAmount: number
+): Promise<{ serviceFeePercentage: number; serviceFee: number; totalPrice: number }> => {
+  const serviceCharge = await serviceChargeModel.findOne({ isActive: true });
+  const serviceFeePercentage = serviceCharge?.value ?? DEFAULT_SERVICE_FEE_PERCENTAGE;
+  const serviceFee = Math.round((baseAmount * serviceFeePercentage) / 100);
+  const totalPrice = baseAmount + serviceFee;
+
+  return { serviceFeePercentage, serviceFee, totalPrice };
+};
 
 
 // ASSUMPTION: adjust these to match your actual BookingStatus enum values

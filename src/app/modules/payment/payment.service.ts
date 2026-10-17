@@ -12,6 +12,7 @@ import {
   BookingStatus,
   PaymentStatus as BookingPaymentStatus,
 } from "../booking/booking.interface";
+import { calculateServiceFee } from "../booking/booking.utils";
 import { emitNotification } from "../../../socketIo";
 import mongoose, { Types } from "mongoose";
 import { NotificationType } from "../notifications/notifications.interface";
@@ -19,6 +20,14 @@ import { StoragePlan } from "../snapperProfile/snapperProfile.interface";
 import { STORAGE_PLAN_CONFIG } from "../snapperProfile/snapperProfile.constant";
 import { snapperProfileService } from "../snapperProfile/snapperProfile.service";
 import { walletService } from "../wallet/wallet.service";
+import { User } from "../user/user.model";
+import QuickShootRequest from "../quickShootRequest/quickShootRequest.model";
+import QuickShootOffer from "../quickShootRequest/quickShootOffer.model";
+import {
+  QuickShootOfferStatus,
+  QuickShootRequestStatus,
+} from "../quickShootRequest/quickShootRequest.interface";
+import { resolveQuickShootTimeRange } from "../quickShootRequest/quickShootRequest.constants";
 
 // lazy singleton: constructing Stripe with a blank key throws immediately, so this must
 // NOT run at module load time (would crash the whole server on boot while STRIPE_API_SECRET
@@ -39,6 +48,13 @@ const getStripeClient = (): Stripe => {
 
 const generatePaymentNumber = () =>
   `PAY-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+// same generator shape as booking.service.ts's own generateBookingId — duplicated
+// locally per this codebase's convention (each file defines its own ID generator)
+// rather than importing from booking.service.ts, which would create a circular import
+// (booking.service.ts already imports paymentService)
+const generateBookingId = () =>
+  `BK-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 // creates a Payment record (PENDING) + a Stripe Checkout Session for a just-created
 // booking, and returns the hosted checkout URL the client should redirect to.
@@ -162,6 +178,183 @@ const createCheckoutSessionForStoragePlan = async (
   }
 };
 
+// creates a Payment record (PENDING) + a Stripe Checkout Session for a Quick Shoot
+// request's selected offer, mirroring createCheckoutSessionForStoragePlan above since
+// there's no Booking to link yet either — one is only created once this Payment
+// actually succeeds (see markPaymentSucceeded's QUICK_SHOOT branch below).
+const createCheckoutSessionForQuickShoot = async (
+  quickShootRequest: { _id: unknown; requestNumber: string },
+  offer: { price: number },
+  customerUserId: string
+) => {
+  const stripe = getStripeClient();
+
+  const payment = await Payment.create({
+    paymentNumber: generatePaymentNumber(),
+    userId: customerUserId,
+    quickShootRequestId: quickShootRequest._id,
+    paymentType: PaymentType.QUICK_SHOOT,
+    amount: offer.price,
+    currency: "USD",
+    gateway: PaymentGateway.STRIPE,
+    status: PaymentStatus.PENDING,
+  });
+
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: { name: `PhotoOp Quick Shoot ${quickShootRequest.requestNumber}` },
+            unit_amount: Math.round(offer.price * 100),
+          },
+          quantity: 1,
+        },
+      ],
+      success_url: `${config.payment_success_url}?quickShootRequestId=${quickShootRequest._id}&paymentId=${payment._id}`,
+      cancel_url: `${config.payment_cancel_url}?quickShootRequestId=${quickShootRequest._id}&paymentId=${payment._id}`,
+      client_reference_id: String(payment._id),
+      metadata: {
+        paymentId: String(payment._id),
+        quickShootRequestId: String(quickShootRequest._id),
+      },
+    });
+
+    payment.checkoutSessionId = session.id;
+    await payment.save();
+
+    return { payment, checkoutUrl: session.url as string };
+  } catch (error) {
+    await Payment.deleteOne({ _id: payment._id });
+    throw error;
+  }
+};
+
+// finalizes a successful Quick Shoot payment: creates the new Booking from the
+// confirmed request + its selected offer, and flips the request to CONFIRMED.
+// Called from markPaymentSucceeded's QUICK_SHOOT branch — kept separate only for
+// readability, not reused elsewhere.
+const confirmQuickShootRequestFromPayment = async (payment: InstanceType<typeof Payment>) => {
+  if (!payment.quickShootRequestId) {
+    return;
+  }
+
+  const quickShootRequest = await QuickShootRequest.findOne({
+    _id: payment.quickShootRequestId,
+    isDeleted: false,
+  });
+
+  // request vanished, or this webhook is a duplicate of one that already confirmed it
+  if (!quickShootRequest || quickShootRequest.status === QuickShootRequestStatus.CONFIRMED) {
+    return;
+  }
+
+  if (quickShootRequest.status === QuickShootRequestStatus.CANCELLED) {
+    // the customer cancelled after Stripe had already captured the payment (lost the
+    // race the other way — see quickShootRequest.service.ts's cancelQuickShootRequest).
+    // Money was genuinely captured but the request is no longer eligible for a booking;
+    // there is no automated refund flow anywhere in this codebase (booking.service.ts's
+    // own triggerRefund is a stub), so this is surfaced for manual support follow-up
+    // rather than silently creating a booking against a cancelled request.
+    console.error(
+      `Quick Shoot payment ${payment.paymentNumber} succeeded after request ${quickShootRequest.requestNumber} was already cancelled — needs manual refund review.`
+    );
+    return;
+  }
+
+  if (!quickShootRequest.selectedOfferId) {
+    console.error(
+      `Quick Shoot payment ${payment.paymentNumber} succeeded but request ${quickShootRequest.requestNumber} has no selectedOfferId.`
+    );
+    return;
+  }
+
+  const offer = await QuickShootOffer.findById(quickShootRequest.selectedOfferId);
+  if (!offer) {
+    console.error(
+      `Quick Shoot payment ${payment.paymentNumber} succeeded but its selected offer ${quickShootRequest.selectedOfferId} is missing.`
+    );
+    return;
+  }
+
+  const customer = await User.findById(quickShootRequest.userId).select("fullName email phoneNumber");
+  if (!customer) {
+    console.error(
+      `Quick Shoot payment ${payment.paymentNumber} succeeded but customer ${quickShootRequest.userId} is missing.`
+    );
+    return;
+  }
+
+  const { startTime, endTime } = resolveQuickShootTimeRange(quickShootRequest.timePreference);
+  const { serviceFeePercentage, serviceFee, totalPrice } = await calculateServiceFee(offer.price);
+
+  const booking = await Booking.create({
+    bookingId: generateBookingId(),
+    userId: quickShootRequest.userId,
+    snapperId: offer.snapperId,
+    fullName: customer.fullName,
+    email: customer.email,
+    phoneNumber: customer.phoneNumber,
+    notes: quickShootRequest.title,
+    location: quickShootRequest.location,
+    bookingDate: quickShootRequest.date,
+    startTime,
+    endTime,
+    packagePrice: offer.price,
+    addOnPrice: 0,
+    serviceFeePercentage,
+    serviceFee,
+    totalPrice,
+    paymentId: payment._id,
+    paymentStatus: BookingPaymentStatus.PAID,
+    status: BookingStatus.PENDING,
+    statusHistory: [
+      {
+        status: BookingStatus.PENDING,
+        actionBy: quickShootRequest.userId,
+        actionAt: new Date(),
+        note: `Created from Quick Shoot request ${quickShootRequest.requestNumber}.`,
+      },
+    ],
+    source: "quick_shoot",
+    quickShootRequestId: quickShootRequest._id,
+    quickShootOfferId: offer._id,
+  });
+
+  quickShootRequest.status = QuickShootRequestStatus.CONFIRMED;
+  quickShootRequest.bookingId = booking._id;
+  await quickShootRequest.save();
+
+  emitNotification({
+    userId: offer.snapperId as Types.ObjectId,
+    receiverId: quickShootRequest.userId as Types.ObjectId,
+    userMsg: {
+      image: "",
+      text: `Your payment for Quick Shoot request ${quickShootRequest.requestNumber} was successful. Booking ${booking.bookingId} is confirmed.`,
+      photos: [],
+    },
+    type: NotificationType.BOOKING_CONFIRMED,
+  }).catch((error) => {
+    console.error("Failed to send Quick Shoot payment success notification to customer:", error);
+  });
+
+  emitNotification({
+    userId: quickShootRequest.userId as Types.ObjectId,
+    receiverId: offer.snapperId as Types.ObjectId,
+    userMsg: {
+      image: "",
+      text: `Booking ${booking.bookingId} from Quick Shoot request ${quickShootRequest.requestNumber} is confirmed and paid. Please review and accept the booking request.`,
+      photos: [],
+    },
+    type: NotificationType.BOOKING_CONFIRMED,
+  }).catch((error) => {
+    console.error("Failed to send Quick Shoot payment success notification to snapper:", error);
+  });
+};
+
 const markPaymentSucceeded = async (session: Stripe.Checkout.Session) => {
   const payment = await Payment.findOne({ checkoutSessionId: session.id });
   if (!payment || payment.status === PaymentStatus.SUCCEEDED) {
@@ -183,6 +376,11 @@ const markPaymentSucceeded = async (session: Stripe.Checkout.Session) => {
       payment.storagePlan as StoragePlan,
       payment.durationMonths as number
     );
+    return;
+  }
+
+  if (payment.paymentType === PaymentType.QUICK_SHOOT) {
+    await confirmQuickShootRequestFromPayment(payment);
     return;
   }
 
@@ -286,6 +484,31 @@ const markPaymentFailedAndCancelBooking = async (checkoutSessionId: string, reas
 
   payment.status = PaymentStatus.FAILED;
   await payment.save();
+
+  if (payment.paymentType === PaymentType.QUICK_SHOOT) {
+    // nothing was financially committed — reopen the request rather than leaving it
+    // stuck in PAYMENT_PENDING, and let the previously-selected offer be reconsidered
+    if (payment.quickShootRequestId) {
+      const quickShootRequest = await QuickShootRequest.findOne({
+        _id: payment.quickShootRequestId,
+        status: QuickShootRequestStatus.PAYMENT_PENDING,
+      });
+
+      if (quickShootRequest) {
+        if (quickShootRequest.selectedOfferId) {
+          await QuickShootOffer.updateOne(
+            { _id: quickShootRequest.selectedOfferId, status: QuickShootOfferStatus.SELECTED },
+            { $set: { status: QuickShootOfferStatus.PENDING } }
+          );
+        }
+
+        quickShootRequest.status = QuickShootRequestStatus.OPEN;
+        quickShootRequest.set("selectedOfferId", null);
+        await quickShootRequest.save();
+      }
+    }
+    return;
+  }
 
   if (!payment.bookingId) {
     return;
@@ -471,6 +694,7 @@ const getTransactionById = async (
 export const paymentService = {
   createCheckoutSessionForBooking,
   createCheckoutSessionForStoragePlan,
+  createCheckoutSessionForQuickShoot,
   handleStripeWebhookEvent,
   getMyTransactions,
   getAllTransactions,

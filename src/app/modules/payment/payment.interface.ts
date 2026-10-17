@@ -1,6 +1,7 @@
 export enum PaymentType {
   BOOKING = "BOOKING",
   STORAGE_UPGRADE = "STORAGE_UPGRADE",
+  QUICK_SHOOT = "QUICK_SHOOT",
 }
 
 export enum PaymentStatus {
