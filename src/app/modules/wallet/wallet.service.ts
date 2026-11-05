@@ -195,7 +195,7 @@ const releaseBookingEarning = async (
         description: `Earning released from pending for booking ${claimed.bookingId}`,
       },
     ],
-    { session }
+    { session, ordered: true }
   );
 };
 

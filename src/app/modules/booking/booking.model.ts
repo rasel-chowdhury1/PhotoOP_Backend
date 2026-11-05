@@ -141,7 +141,7 @@ const BookingSchema = new Schema(
 
     phoneNumber: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
     },
 

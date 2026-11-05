@@ -27,9 +27,6 @@ app.set('views', path.join(process.cwd(), 'src', 'views'));
 app.use(logHttpRequests);
 
 
-
-
-
 app.use(
   cors({
     origin: true,

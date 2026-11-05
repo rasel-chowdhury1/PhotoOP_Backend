@@ -280,6 +280,14 @@ const getMyBookingsAsCustomer = async (
     ? getCustomerTabFilter(status as CustomerTab)
     : {};
 
+  console.log("user id =>>>> ", userId)
+  console.log("tab filter =>>> ", tabFilter)
+  console.log({ userId, isDeleted: false, paymentStatus: PaymentStatus.PAID, ...tabFilter })
+
+  const testingBooking = await Booking.find({ userId, isDeleted: false, paymentStatus: PaymentStatus.PAID, ...tabFilter })
+
+  console.log("testing booking =>>>> ", testingBooking);
+  
   const bookingQuery = new QueryBuilder(
     Booking.find({ userId, isDeleted: false, paymentStatus: PaymentStatus.PAID, ...tabFilter })
       .populate("snapperId", "fullName profileImage")

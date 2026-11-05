@@ -28,6 +28,7 @@ import {
   QuickShootRequestStatus,
 } from "../quickShootRequest/quickShootRequest.interface";
 import { resolveQuickShootTimeRange } from "../quickShootRequest/quickShootRequest.constants";
+import { generateAndReturnTokens } from "../user/user.utils";
 
 // lazy singleton: constructing Stripe with a blank key throws immediately, so this must
 // NOT run at module load time (would crash the whole server on boot while STRIPE_API_SECRET
@@ -291,7 +292,10 @@ const confirmQuickShootRequestFromPayment = async (payment: InstanceType<typeof 
   const { startTime, endTime } = resolveQuickShootTimeRange(quickShootRequest.timePreference);
   const { serviceFeePercentage, serviceFee, totalPrice } = await calculateServiceFee(offer.price);
 
-  const booking = await Booking.create({
+  let booking;
+  try {
+
+    booking = await Booking.create({
     bookingId: generateBookingId(),
     userId: quickShootRequest.userId,
     snapperId: offer.snapperId,
@@ -310,10 +314,10 @@ const confirmQuickShootRequestFromPayment = async (payment: InstanceType<typeof 
     totalPrice,
     paymentId: payment._id,
     paymentStatus: BookingPaymentStatus.PAID,
-    status: BookingStatus.PENDING,
+    status: BookingStatus.ACCEPTED,
     statusHistory: [
       {
-        status: BookingStatus.PENDING,
+        status: BookingStatus.ACCEPTED,
         actionBy: quickShootRequest.userId,
         actionAt: new Date(),
         note: `Created from Quick Shoot request ${quickShootRequest.requestNumber}.`,
@@ -323,6 +327,15 @@ const confirmQuickShootRequestFromPayment = async (payment: InstanceType<typeof 
     quickShootRequestId: quickShootRequest._id,
     quickShootOfferId: offer._id,
   });
+
+  console.log("booking of quick shot request =>>>> ", booking)
+    
+  } catch (error) {
+    console.log("error =>>>> ", error)
+    return;
+  }
+
+
 
   quickShootRequest.status = QuickShootRequestStatus.CONFIRMED;
   quickShootRequest.bookingId = booking._id;

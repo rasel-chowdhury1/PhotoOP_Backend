@@ -112,7 +112,7 @@ export const sendEmail = async (
 
 
   try {
-     console.log('mail send started =>>>>>>>>> ');
+    console.log('mail send started ====>>>>>>>>><<<<<<<<<<<<<====');
     await transporter.sendMail({
       from: `"${config.smtp.fromName}" <${config.smtp.fromEmail}>`, // sender address
       to, // list of receivers
@@ -125,7 +125,7 @@ export const sendEmail = async (
       ],
     });
 
-    console.log('mail sended successfully =>>>>>>>> ');
+    console.log('mail sended successfully ===>>>>>>>><<<<<<<<<<=== ');
     
   } catch (error) {
     console.log('send mail error:', error);

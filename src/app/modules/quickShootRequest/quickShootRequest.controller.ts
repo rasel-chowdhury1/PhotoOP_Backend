@@ -169,6 +169,7 @@ const cancelQuickShootRequest = catchAsync(async (req: Request, res: Response) =
     message: "Quick Shoot request cancelled successfully",
     data: result,
   });
+  
 });
 
 export const quickShootRequestController = {

@@ -48,6 +48,7 @@ const getEligibleSnapperIds = async (): Promise<string[]> => {
 // ---------------------------------------------------------------------------
 
 const createQuickShootRequest = async (payload: ICreateQuickShootRequestPayload) => {
+
   if (payload.targetType === QuickShootTargetType.SPECIFIC) {
     if (!payload.snapperId) {
       throw new AppError(httpStatus.BAD_REQUEST, "snapperId is required when targetType is specific");
@@ -86,6 +87,8 @@ const notifyEligibleSnappersOfNewRequest = async (request: InstanceType<typeof Q
   const text = `New Quick Shoot request "${request.title}" (${request.requestNumber}) is available${
     request.targetType === QuickShootTargetType.SPECIFIC ? " for you" : ""
   }.`;
+
+  console.log("text =>>> ", text)
 
   await Promise.all(
     receiverIds.map((receiverId) =>
@@ -198,7 +201,6 @@ const getQuickShootRequestById = async (
 
 const getQuickShootRequestOffers = async (id: string, customerUserId: string) => {
 
-  console.log("id =>>> ", {id, customerUserId})
   const request = await QuickShootRequest.findOne({ _id: id, isDeleted: false });
   if (!request) {
     throw new AppError(httpStatus.NOT_FOUND, "Quick Shoot request not found");
