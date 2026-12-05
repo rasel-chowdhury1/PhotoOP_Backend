@@ -50,8 +50,12 @@ const public_base_url =
 
 // base URL of this backend itself, used to build links (e.g. guardian verification
 // page) that must resolve back to this server rather than the CLIENT_URL frontend
-const server_base_url =
-  `${envConfig.SERVER_URL}/api/v1`  || `http://${envConfig.IP}:${envConfig.PORT}/api/v1`;
+// SERVER_URL may be written with or without a trailing "/api/v1" or "/" — normalise it
+// to the bare origin so "/api/v1" is never doubled; fall back to IP:PORT when unset/empty
+const server_origin =
+  (envConfig.SERVER_URL || '').trim().replace(/\/+$/, '').replace(/\/api\/v1$/, '') ||
+  `http://${envConfig.IP}:${envConfig.PORT}`;
+const server_base_url = `${server_origin}/api/v1`;
 
 
 

@@ -70,7 +70,7 @@ const buildAndSendGuardianConsentEmail = async (payload: {
 
   // guardian completes everything (ID upload, contact info, approve/decline) on one
   // hosted page, since this backend has no separate frontend to link out to
-  const verificationLink = `https://tcp6n2f2-7010.inc1.devtunnels.ms/api/v1/guardian/verify?token=${token}`;
+  const verificationLink = `${config.server_base_url}/guardian/verify?token=${token}`;
 
   const minorDob = payload.dateOfBirth
     ? new Date(payload.dateOfBirth).toLocaleDateString()

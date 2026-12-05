@@ -31,9 +31,36 @@ const getAllNotifications = async (query: Record<string, unknown>) => {
   return notifications;
 };
 
-const getMyNotifications = async (userId: string) => {
-  const notifications = await Notification.find({ receiverId: userId }).sort({ createdAt: -1 });
-  return notifications;
+const getMyNotifications = async (
+  userId: string,
+  query: Record<string, unknown> = {}
+) => {
+  const filter = { receiverId: userId };
+
+  // pagination is opt-in: callers that send no page/limit (e.g. the mobile app) keep
+  // receiving the full list exactly as before
+  const isPaginated = query.page !== undefined || query.limit !== undefined;
+  if (!isPaginated) {
+    const notifications = await Notification.find(filter).sort({ createdAt: -1 });
+    return { result: notifications, meta: undefined };
+  }
+
+  const page = Math.max(Number(query.page) || 1, 1);
+  const limit = Math.min(Math.max(Number(query.limit) || 10, 1), 100);
+
+  const [notifications, total, unreadCount] = await Promise.all([
+    Notification.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit),
+    Notification.countDocuments(filter),
+    Notification.countDocuments({ ...filter, isRead: false }),
+  ]);
+
+  return {
+    result: notifications,
+    meta: { page, limit, total, totalPage: Math.ceil(total / limit), unreadCount },
+  };
 };
 
 const markAsRead = async (id: string) => {

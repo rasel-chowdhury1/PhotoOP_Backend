@@ -67,5 +67,8 @@
     "prettier": "^3.4.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "buffer-equal-constant-time": "file:./patches/buffer-equal-constant-time"
   }
 }

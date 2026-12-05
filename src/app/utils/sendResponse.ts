@@ -5,6 +5,7 @@ type TMeta = {
   page: number;
   total: number;
   totalPage?: number;
+  unreadCount?: number;
 };
 
 export type TResponse<T> = {
