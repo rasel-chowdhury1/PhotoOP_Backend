@@ -37,7 +37,6 @@ export const renderSignature = (): string => `
   <p style="margin-top:32px;">
     Kind regards,<br />
     <strong>PhotoOp Team</strong><br />
-    PhotoOp
   </p>
 `;
 
