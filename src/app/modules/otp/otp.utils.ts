@@ -5,7 +5,7 @@ import { generateOtp } from '../../utils/otpGenerator';
 const generateOptAndExpireTime = () => {
   const otp = generateOtp();
 
-  const otpExpiryTime = parseInt(config.otp_expire_time as string) || 2;
+  const otpExpiryTime = parseInt(config.otp_expire_time as string) || 1; // default to 1 minute if not set or invalid
 
   const expiredAt = moment().add(otpExpiryTime, 'minute').toISOString();
 

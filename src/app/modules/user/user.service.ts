@@ -280,7 +280,12 @@ const createUserToken = async (payload: TSignupPayload) => {
 
   const { isExist, isExpireOtp } = await otpServices.checkOtpByEmail(email);
 
+  console.log('OTP existence check:', { isExist, isExpireOtp });  
+
   const { otp, expiredAt } = generateOptAndExpireTime();
+
+  console.log('Generated OTP:', otp, 'Expires at:', expiredAt); 
+
 
 
   const otpPurpose: TPurposeType = 'email-verification';
@@ -295,7 +300,8 @@ const createUserToken = async (payload: TSignupPayload) => {
 
   } else if (!isExist) {
 
-    await otpServices.createOtp({
+    try {
+    const otpRecord = await otpServices.createOtp({
       name: fullName || 'Customer',
       sentTo: email,
       receiverType: 'email',
@@ -303,6 +309,11 @@ const createUserToken = async (payload: TSignupPayload) => {
       otp,
       expiredAt,
     });
+
+    console.log('Created OTP record:', otpRecord);
+  } catch (error) {
+    console.error('Failed to create OTP record:', error);
+  }
 
   }
 
